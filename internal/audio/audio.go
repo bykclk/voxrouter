@@ -48,17 +48,104 @@ func MIMEType(filename, given string) string {
 	return "application/octet-stream"
 }
 
-// Duration returns the audio length in seconds. It reads WAV headers
-// itself, asks ffprobe for other formats when it is installed, and
-// otherwise estimates from the file size (estimated = true).
+// Duration returns the audio length in seconds. It reads WAV, Ogg
+// (Opus, Vorbis) and MP4/M4A headers itself, asks ffprobe for other formats
+// when it is installed, and otherwise estimates from the file size
+// (estimated = true).
 func Duration(ctx context.Context, data []byte, filename string) (seconds float64, estimated bool) {
-	if d, ok := wavDuration(data); ok {
-		return d, false
+	for _, parse := range []func([]byte) (float64, bool){wavDuration, oggDuration, mp4Duration} {
+		if d, ok := parse(data); ok && d > 0 && d < 24*3600 {
+			return d, false
+		}
 	}
 	if d, ok := ffprobeDuration(ctx, data, filename); ok {
 		return d, false
 	}
 	return estimate(len(data), Ext(filename)), true
+}
+
+// oggDuration reads the granule position of the last Ogg page: samples at
+// 48 kHz minus the pre-skip for Opus, at the stream's rate for Vorbis.
+// Telegram voice messages are Ogg/Opus.
+func oggDuration(b []byte) (float64, bool) {
+	if len(b) < 28 || !bytes.HasPrefix(b, []byte("OggS")) {
+		return 0, false
+	}
+	head := b[:min(len(b), 512)]
+	var rate float64
+	var preSkip int64
+	if i := bytes.Index(head, []byte("OpusHead")); i >= 0 && i+12 <= len(b) {
+		rate, preSkip = 48000, int64(binary.LittleEndian.Uint16(b[i+10:i+12]))
+	} else if i := bytes.Index(head, []byte("\x01vorbis")); i >= 0 && i+16 <= len(b) {
+		rate = float64(binary.LittleEndian.Uint32(b[i+12 : i+16]))
+	}
+	if rate <= 0 {
+		return 0, false
+	}
+	// Walk back to the last real page header with a granule position; a
+	// page where no packet ends carries -1.
+	for j := bytes.LastIndex(b, []byte("OggS")); j >= 0; j = bytes.LastIndex(b[:j], []byte("OggS")) {
+		if j+14 > len(b) || b[j+4] != 0 {
+			continue
+		}
+		g := int64(binary.LittleEndian.Uint64(b[j+6 : j+14]))
+		if g > preSkip {
+			return float64(g-preSkip) / rate, true
+		}
+	}
+	return 0, false
+}
+
+// mp4Duration reads the movie header (moov/mvhd) of an MP4 or M4A file.
+// Telegram round videos are MP4.
+func mp4Duration(b []byte) (float64, bool) {
+	moov, ok := mp4Box(b, "moov")
+	if !ok {
+		return 0, false
+	}
+	mvhd, ok := mp4Box(moov, "mvhd")
+	if !ok || len(mvhd) < 20 {
+		return 0, false
+	}
+	var scale, dur uint64
+	if mvhd[0] == 1 { // version 1: 64-bit times
+		if len(mvhd) < 32 {
+			return 0, false
+		}
+		scale, dur = uint64(binary.BigEndian.Uint32(mvhd[20:24])), binary.BigEndian.Uint64(mvhd[24:32])
+	} else {
+		scale, dur = uint64(binary.BigEndian.Uint32(mvhd[12:16])), uint64(binary.BigEndian.Uint32(mvhd[16:20]))
+	}
+	if scale == 0 {
+		return 0, false
+	}
+	return float64(dur) / float64(scale), true
+}
+
+// mp4Box returns the payload of the first box of type typ among the boxes
+// laid out in b.
+func mp4Box(b []byte, typ string) ([]byte, bool) {
+	for off := 0; off+8 <= len(b); {
+		size := uint64(binary.BigEndian.Uint32(b[off : off+4]))
+		hdr := uint64(8)
+		switch size {
+		case 0: // to the end of the file
+			size = uint64(len(b) - off)
+		case 1: // 64-bit size follows the type
+			if off+16 > len(b) {
+				return nil, false
+			}
+			size, hdr = binary.BigEndian.Uint64(b[off+8:off+16]), 16
+		}
+		if size < hdr || uint64(off)+size > uint64(len(b)) {
+			return nil, false
+		}
+		if string(b[off+4:off+8]) == typ {
+			return b[uint64(off)+hdr : uint64(off)+size], true
+		}
+		off += int(size)
+	}
+	return nil, false
 }
 
 // wavDuration parses RIFF/WAVE chunks: data size / byte rate.

@@ -32,23 +32,26 @@ type AWSTranscribe struct {
 	name   string
 	bucket string
 	prefix string
-	s3     *s3.Client
-	tr     *transcribe.Client
-	client *http.Client
+	// options narrow language identification when a request names none.
+	options []string
+	s3      *s3.Client
+	tr      *transcribe.Client
+	client  *http.Client
 }
 
-func newAWSTranscribe(ctx context.Context, name, region, bucket, prefix string, client *http.Client) (*AWSTranscribe, error) {
+func newAWSTranscribe(ctx context.Context, name, region, bucket, prefix string, options []string, client *http.Client) (*AWSTranscribe, error) {
 	cfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(region))
 	if err != nil {
 		return nil, err
 	}
 	return &AWSTranscribe{
-		name:   name,
-		bucket: bucket,
-		prefix: prefix,
-		s3:     s3.NewFromConfig(cfg),
-		tr:     transcribe.NewFromConfig(cfg),
-		client: client,
+		name:    name,
+		bucket:  bucket,
+		prefix:  prefix,
+		options: options,
+		s3:      s3.NewFromConfig(cfg),
+		tr:      transcribe.NewFromConfig(cfg),
+		client:  client,
 	}, nil
 }
 
@@ -56,6 +59,8 @@ var awsMediaFormats = map[string]ttypes.MediaFormat{
 	"mp3": ttypes.MediaFormatMp3, "mp4": ttypes.MediaFormatMp4, "wav": ttypes.MediaFormatWav,
 	"flac": ttypes.MediaFormatFlac, "ogg": ttypes.MediaFormatOgg, "amr": ttypes.MediaFormatAmr,
 	"webm": ttypes.MediaFormatWebm, "m4a": ttypes.MediaFormatM4a,
+	// Ogg audio under its other names.
+	"oga": ttypes.MediaFormatOgg, "opus": ttypes.MediaFormatOgg,
 }
 
 func (p *AWSTranscribe) Transcribe(ctx context.Context, a *stt.Audio, opts stt.Options) (*stt.Transcript, error) {
@@ -90,6 +95,9 @@ func (p *AWSTranscribe) Transcribe(ctx context.Context, a *stt.Audio, opts stt.O
 		in.LanguageCode = ttypes.LanguageCode(loc)
 	} else {
 		in.IdentifyLanguage = aws.Bool(true)
+		for _, o := range p.options {
+			in.LanguageOptions = append(in.LanguageOptions, ttypes.LanguageCode(lang.AWSLocale(o)))
+		}
 	}
 	if _, err := p.tr.StartTranscriptionJob(ctx, in); err != nil {
 		return nil, p.wrap("start job", err)

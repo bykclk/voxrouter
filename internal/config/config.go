@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -86,7 +87,7 @@ type Provider struct {
 
 	MaxFileMB      float64           `yaml:"maxFileMB"`
 	MaxDurationSec float64           `yaml:"maxDurationSec"`
-	Languages      []string          `yaml:"languages"`
+	Languages      StringList        `yaml:"languages"`
 	Timeout        Duration          `yaml:"timeout"`
 	Options        map[string]string `yaml:"options"`
 
@@ -94,6 +95,9 @@ type Provider struct {
 	Region string `yaml:"region"`
 	Bucket string `yaml:"bucket"`
 	Prefix string `yaml:"prefix"`
+	// LanguageOptions narrow AWS language identification when a request
+	// names no language, e.g. [ru-RU, en-US, tr-TR].
+	LanguageOptions StringList `yaml:"languageOptions"`
 
 	// mock
 	Mock Mock `yaml:"mock"`
@@ -132,6 +136,31 @@ func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
 }
 
 func (d Duration) Std() time.Duration { return time.Duration(d) }
+
+// StringList accepts a YAML list or one comma-separated string, so that a
+// list can come from a single ${VAR}.
+type StringList []string
+
+func (l *StringList) UnmarshalYAML(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.SequenceNode:
+		var s []string
+		if err := n.Decode(&s); err != nil {
+			return err
+		}
+		*l = s
+	case yaml.ScalarNode:
+		*l = nil
+		for part := range strings.SplitSeq(n.Value, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				*l = append(*l, part)
+			}
+		}
+	default:
+		return fmt.Errorf("line %d: expected a list or a comma-separated string", n.Line)
+	}
+	return nil
+}
 
 // IsEnabled reports whether the provider is switched on in the config.
 func (p *Provider) IsEnabled() bool { return p.Enabled == nil || *p.Enabled }

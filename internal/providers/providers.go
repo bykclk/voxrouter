@@ -106,7 +106,7 @@ func build(ctx context.Context, c config.Provider, model, baseURL string, client
 		if c.Region == "" || c.Bucket == "" {
 			return nil, "aws-transcribe needs region and bucket"
 		}
-		p, err := newAWSTranscribe(ctx, c.ID, c.Region, c.Bucket, c.Prefix, client)
+		p, err := newAWSTranscribe(ctx, c.ID, c.Region, c.Bucket, c.Prefix, c.LanguageOptions, client)
 		if err != nil {
 			return nil, "aws config: " + err.Error()
 		}

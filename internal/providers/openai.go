@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bykclk/voxrouter/internal/audio"
 	"github.com/bykclk/voxrouter/internal/lang"
 	"github.com/bykclk/voxrouter/internal/stt"
 )
@@ -39,7 +40,7 @@ func (p *OpenAI) Transcribe(ctx context.Context, a *stt.Audio, opts stt.Options)
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	h := textproto.MIMEHeader{}
-	h.Set("Content-Disposition", multipart.FileContentDisposition("file", a.Filename))
+	h.Set("Content-Disposition", multipart.FileContentDisposition("file", uploadName(a.Filename)))
 	h.Set("Content-Type", a.MIMEType)
 	fw, err := mw.CreatePart(h)
 	if err != nil {
@@ -110,4 +111,14 @@ func (p *OpenAI) Transcribe(ctx context.Context, a *stt.Audio, opts stt.Options)
 		Segments: r.Segments,
 		Words:    r.Words,
 	}, nil
+}
+
+// uploadName gives Ogg audio the .ogg extension: OpenAI-style APIs pick the
+// decoder by extension and refuse .oga and .opus.
+func uploadName(filename string) string {
+	switch ext := audio.Ext(filename); ext {
+	case "oga", "opus":
+		return strings.TrimSuffix(filename, filename[len(filename)-len(ext)-1:]) + ".ogg"
+	}
+	return filename
 }

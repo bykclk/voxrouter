@@ -48,6 +48,24 @@ providers:
 	}
 }
 
+func TestStringList(t *testing.T) {
+	t.Setenv("VR_LANGS", "ru-RU, en-US,tr-TR")
+	c, err := Parse([]byte(`
+providers:
+  - id: aws
+    type: aws-transcribe
+    languageOptions: ${VR_LANGS}
+    languages: [ru, en]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := c.Providers[0]
+	if len(p.LanguageOptions) != 3 || p.LanguageOptions[1] != "en-US" || len(p.Languages) != 2 {
+		t.Fatalf("got options=%q languages=%q", p.LanguageOptions, p.Languages)
+	}
+}
+
 func TestValidation(t *testing.T) {
 	cases := map[string]string{
 		"unknown key":    "providers: [{id: a, type: mock, apikey: x}]",

@@ -42,6 +42,8 @@ providers:
     region: eu-central-1
     bucket: ${AWS_TRANSCRIBE_BUCKET}
     prefix: voxrouter/
+    # When a request names no language, AWS picks among these.
+    languageOptions: [tr-TR, en-US]
     priority: 1
     costPerMinute: 0.024
     freeSecondsPerMonth: 3600        # 60 free minutes per month

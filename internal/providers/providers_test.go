@@ -55,6 +55,14 @@ func TestOpenAICompatibleRequestAndResponse(t *testing.T) {
 	}
 }
 
+func TestUploadName(t *testing.T) {
+	for in, want := range map[string]string{"a.oga": "a.ogg", "v.OPUS": "v.ogg", "x.mp3": "x.mp3", "noext": "noext"} {
+		if got := uploadName(in); got != want {
+			t.Errorf("uploadName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestOpenAICompatibleRateLimit(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "17")

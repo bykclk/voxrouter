@@ -6,7 +6,7 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/voxrouter ./cmd/voxrouter
 
 FROM alpine:3
-# ffmpeg provides ffprobe for exact audio durations (quota accounting).
+# ffprobe gives exact durations for formats not parsed natively (WAV, Ogg and MP4 are).
 RUN apk add --no-cache ca-certificates ffmpeg
 WORKDIR /app
 COPY --from=build /out/voxrouter /usr/local/bin/voxrouter

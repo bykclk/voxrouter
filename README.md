@@ -29,7 +29,9 @@ uygulaman ──► POST /v1/audio/transcriptions ──► VoxRouter ──┬�
 
 ## Kurulum
 
-Go 1.27 veya üstü gerekir. ffmpeg kuruluysa ses süreleri `ffprobe` ile tam ölçülür; kurulu değilse dosya boyutundan tahmin edilir.
+Go 1.27 veya üstü gerekir. WAV, Ogg (Opus/Vorbis) ve MP4/M4A dosyalarının süresi
+doğrudan dosyadan okunur. Diğer formatlar için ffmpeg kuruluysa `ffprobe` kullanılır,
+kurulu değilse süre dosya boyutundan tahmin edilir.
 
 ```bash
 go install github.com/bykclk/voxrouter/cmd/voxrouter@latest
