@@ -1,0 +1,88 @@
+# VoxRouter configuration. Copy to voxrouter.yaml and adjust.
+# ${VAR} and ${VAR:-default} are read from the environment (or from .env).
+# A provider whose apiKey resolves to empty is listed but disabled.
+
+server:
+  addr: ":8080"
+  maxUploadMB: 200
+
+routing:
+  # priority | cheapest | fastest | balanced
+  #  - cheapest: use free allowances first (they cost 0), then the cheapest paid provider
+  #  - balanced: weigh cost, latency, reliability and remaining quota (see weights)
+  strategy: cheapest
+  maxAttempts: 3        # providers tried per request before giving up
+  timeout: 2m           # per attempt
+  weights: { cost: 1, latency: 1, reliability: 2, headroom: 0.5 }
+  circuitBreaker:
+    failureThreshold: 3 # consecutive 5xx/timeouts before a provider is taken out
+    openFor: 30s        # doubles on each re-open...
+    maxOpenFor: 5m      # ...up to this
+
+storage:
+  path: data/voxrouter.db
+
+# Callers. Every request is recorded under its project. Leave this list
+# empty to run without API keys (only on a private network).
+projects:
+  - name: admin
+    apiKey: ${VOXROUTER_ADMIN_KEY}
+    admin: true
+  - name: my-app
+    apiKey: ${VOXROUTER_MYAPP_KEY}
+
+# Prices and limits below are examples: check each provider's current
+# pricing page and your plan's limits before relying on them.
+providers:
+  # AWS Transcribe batch: uploads to S3, runs a job, cleans up after itself.
+  # Credentials come from the usual AWS chain (env, ~/.aws, instance role).
+  # Slow (a job takes ~10-30 s) but the free tier makes it free first.
+  - id: aws
+    type: aws-transcribe
+    region: eu-central-1
+    bucket: ${AWS_TRANSCRIBE_BUCKET}
+    prefix: voxrouter/
+    priority: 1
+    costPerMinute: 0.024
+    freeSecondsPerMonth: 3600        # 60 free minutes per month
+    limits:
+      audioSecondsPerMonth: 3600     # hard stop at the free tier: never pay AWS
+      concurrency: 5
+
+  # Groq Whisper (OpenAI-compatible). Free plan limits for whisper-large-v3-turbo.
+  - id: groq
+    type: groq
+    apiKey: ${GROQ_API_KEY}
+    model: whisper-large-v3-turbo
+    priority: 2
+    costPerMinute: 0.000667          # $0.04 per hour
+    minBilledSeconds: 10             # Groq bills at least 10 s per request
+    limits:
+      rpm: 20
+      rpd: 2000
+      audioSecondsPerHour: 7200
+      audioSecondsPerDay: 28800
+
+  - id: deepgram
+    type: deepgram
+    apiKey: ${DEEPGRAM_API_KEY}
+    model: nova-3
+    priority: 3
+    costPerMinute: 0.0043
+    limits:
+      monthlyBudgetUSD: 20           # stop using it once $20 is spent this month
+
+  - id: openai
+    type: openai
+    apiKey: ${OPENAI_API_KEY}
+    model: gpt-4o-mini-transcribe
+    priority: 4
+    costPerMinute: 0.003
+
+  # Any other OpenAI-compatible endpoint, e.g. a self-hosted Whisper server:
+  # - id: local-whisper
+  #   type: openai-compatible
+  #   baseURL: http://localhost:8000/v1
+  #   apiKey: none
+  #   model: Systran/faster-whisper-large-v3
+  #   languages: [tr, en]   # only send these languages here

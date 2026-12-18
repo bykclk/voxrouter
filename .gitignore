@@ -1,0 +1,7 @@
+data/
+*.db
+*.db-*
+.env
+voxrouter.yaml
+/voxrouter
+.DS_Store

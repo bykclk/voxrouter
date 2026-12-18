@@ -1,0 +1,35 @@
+# Demo: three fake providers, no API keys needed.
+#   go run ./cmd/voxrouter -config voxrouter.demo.yaml
+# "aws-sim" has 2 free minutes a month, then stops; "groq-sim" is cheap but
+# rate-limits 30% of requests; "deepgram-sim" is the paid safety net.
+server:
+  addr: ":8080"
+
+routing:
+  strategy: cheapest
+
+storage:
+  path: data/demo.db
+
+providers:
+  - id: aws-sim
+    type: mock
+    priority: 1
+    costPerMinute: 0.024
+    freeSecondsPerMonth: 120
+    limits: { audioSecondsPerMonth: 120 }
+    mock: { latency: 1500ms }
+
+  - id: groq-sim
+    type: mock
+    priority: 2
+    costPerMinute: 0.000667
+    minBilledSeconds: 10
+    limits: { rpm: 20 }
+    mock: { latency: 200ms, failRate: 0.3, failWith: rate_limited }
+
+  - id: deepgram-sim
+    type: mock
+    priority: 3
+    costPerMinute: 0.0043
+    mock: { latency: 600ms }
