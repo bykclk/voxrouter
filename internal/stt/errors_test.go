@@ -36,6 +36,7 @@ func TestFromResponse(t *testing.T) {
 		{413, `too big`, nil, KindTooLarge, 0, "too big"},
 		{400, `{"message":"unsupported format"}`, nil, KindBadRequest, 0, "unsupported format"},
 		{503, `<html>oops</html>`, nil, KindServer, 0, "oops"},
+		{429, `{"success":false,"errors":[{"code":4006,"message":"daily free allocation used"}]}`, nil, KindRateLimited, 0, "daily free allocation"},
 	}
 	for _, c := range cases {
 		e := FromResponse("p", resp(c.status, c.body, c.hdr))

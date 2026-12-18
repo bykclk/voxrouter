@@ -74,6 +74,28 @@ providers:
     limits:
       monthlyBudgetUSD: 20           # stop using it once $20 is spent this month
 
+  # Cloudflare Workers AI: Groq'la aynı Whisper modeli. Ücretsiz plan günde
+  # 10.000 neuron verir (yaklaşık 214 dakika); 00:00 UTC'de sıfırlanır.
+  # Token'a "Workers AI" okuma izni yeter.
+  - id: cloudflare
+    type: cloudflare
+    accountId: ${CLOUDFLARE_ACCOUNT_ID}
+    apiKey: ${CLOUDFLARE_API_TOKEN}
+    priority: 2
+    costPerMinute: 0.0005
+    limits:
+      audioSecondsPerDay: 12000    # free allocation, with some room
+
+  # Gladia: ayda 10 saat ücretsiz, aynı anda 3 iş.
+  - id: gladia
+    type: gladia
+    apiKey: ${GLADIA_API_KEY}
+    priority: 4
+    costPerMinute: 0.0102          # $0.61 per hour after the free hours
+    limits:
+      audioSecondsPerMonth: 36000  # stop at the free 10 hours
+      concurrency: 3
+
   - id: openai
     type: openai
     apiKey: ${OPENAI_API_KEY}

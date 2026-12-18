@@ -30,8 +30,10 @@ func (p *Deepgram) Transcribe(ctx context.Context, a *stt.Audio, opts stt.Option
 	q.Set("model", p.model)
 	q.Set("smart_format", "true")
 	q.Set("punctuate", "true")
-	if opts.Language != "" {
-		q.Set("language", opts.Language)
+	if l := lang.Normalize(opts.Language); l != "" {
+		// The base code ("ru", not "ru-RU"): Nova-3's monolingual models
+		// are named by it.
+		q.Set("language", l)
 	} else {
 		// Without this Deepgram assumes English.
 		q.Set("detect_language", "true")

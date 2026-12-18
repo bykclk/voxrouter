@@ -91,6 +91,9 @@ type Provider struct {
 	Timeout        Duration          `yaml:"timeout"`
 	Options        map[string]string `yaml:"options"`
 
+	// cloudflare
+	AccountID string `yaml:"accountId"`
+
 	// aws-transcribe
 	Region string `yaml:"region"`
 	Bucket string `yaml:"bucket"`

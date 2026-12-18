@@ -8,6 +8,8 @@ yollar. Servis hata verirse sıradakine geçer.
 uygulaman ──► POST /v1/audio/transcriptions ──► VoxRouter ──┬─► AWS Transcribe (bedava dakikalar)
              (OpenAI/Groq ile aynı format)                  ├─► Groq Whisper
                                                             ├─► Deepgram
+                                                            ├─► Cloudflare Workers AI (Whisper)
+                                                            ├─► Gladia
                                                             └─► OpenAI / OpenAI uyumlu herhangi bir servis
 ```
 
@@ -178,7 +180,7 @@ header'ı da bulunur.
 ```
 cmd/voxrouter/        main: config, store, router, HTTP sunucusu
 internal/stt/         ortak tipler (Provider arayüzü) ve hata sınıflandırma
-internal/providers/   groq/openai/openai-compatible, deepgram, aws-transcribe, mock
+internal/providers/   groq/openai/openai-compatible, deepgram, cloudflare, gladia, aws-transcribe, mock
 internal/router/      planlama + fallback (router.go), stratejiler, kota, circuit breaker
 internal/store/       SQLite istek kaydı, kullanım raporları, kota geri yükleme
 internal/server/      HTTP API, yetkilendirme, srt/vtt
@@ -197,7 +199,8 @@ go test -race ./...
 
 ## Bilinen sınırlar ve sonraki adımlar
 
-- **Canlı API'lerle test edilmedi.** AWS, Groq, OpenAI ve Deepgram adaptörleri
+- **Bazıları canlı API'lerle test edilmedi.** Groq ve AWS gerçek servislere karşı denendi; OpenAI, Deepgram,
+  Cloudflare ve Gladia adaptörleri
   sahte sunucularla test edildi. İlk gerçek anahtarla deneme bu yüzden önemli.
 - **AWS yavaş.** Transcribe batch job'u kısa klipte bile 10–30 sn sürer. Hız
   gerekiyorsa `fastest` stratejisi AWS'yi zamanla kendiliğinden geriye atar.

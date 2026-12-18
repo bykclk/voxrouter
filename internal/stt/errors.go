@@ -137,13 +137,13 @@ func extractMessage(body []byte) string {
 
 // findMessage looks for the usual error-message fields across provider
 // response shapes: {"error":{"message":..}}, {"error":".."}, {"message":..},
-// {"detail":{"message":..}}, {"err_msg":..}.
+// {"detail":{"message":..}}, {"err_msg":..}, {"errors":[{"message":..}]}.
 func findMessage(v any) string {
 	m, ok := v.(map[string]any)
 	if !ok {
 		return ""
 	}
-	for _, k := range []string{"message", "err_msg", "error", "detail"} {
+	for _, k := range []string{"message", "err_msg", "error", "detail", "errors"} {
 		switch x := m[k].(type) {
 		case string:
 			if x != "" {
@@ -152,6 +152,12 @@ func findMessage(v any) string {
 		case map[string]any:
 			if s := findMessage(x); s != "" {
 				return s
+			}
+		case []any:
+			if len(x) > 0 {
+				if s := findMessage(x[0]); s != "" {
+					return s
+				}
 			}
 		}
 	}

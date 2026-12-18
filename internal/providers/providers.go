@@ -17,7 +17,7 @@ import (
 )
 
 // Types lists the supported provider types.
-var Types = []string{"groq", "openai", "openai-compatible", "deepgram", "aws-transcribe", "mock"}
+var Types = []string{"groq", "openai", "openai-compatible", "deepgram", "cloudflare", "gladia", "aws-transcribe", "mock"}
 
 type defaults struct {
 	model     string
@@ -32,8 +32,12 @@ var typeDefaults = map[string]defaults{
 	"openai":            {model: "whisper-1", baseURL: "https://api.openai.com/v1", maxFileMB: 25},
 	"openai-compatible": {maxFileMB: 25},
 	"deepgram":          {model: "nova-3", baseURL: "https://api.deepgram.com", maxFileMB: 2048},
-	"aws-transcribe":    {model: "standard", maxFileMB: 2048, maxDurSec: 4 * 3600},
-	"mock":              {model: "mock", maxFileMB: 1024},
+	// Workers AI takes the audio base64-encoded in a JSON body capped at
+	// 100 MB, so about 70 MB of audio.
+	"cloudflare":     {model: "@cf/openai/whisper-large-v3-turbo", baseURL: "https://api.cloudflare.com/client/v4", maxFileMB: 70},
+	"gladia":         {model: "solaria-1", baseURL: "https://api.gladia.io", maxFileMB: 1000},
+	"aws-transcribe": {model: "standard", maxFileMB: 2048, maxDurSec: 4 * 3600},
+	"mock":           {model: "mock", maxFileMB: 1024},
 }
 
 // Entries builds a router entry for every configured provider. Unknown
@@ -102,6 +106,19 @@ func build(ctx context.Context, c config.Provider, model, baseURL string, client
 			return nil, why
 		}
 		return &Deepgram{name: c.ID, baseURL: baseURL, apiKey: c.APIKey, model: model, options: c.Options, client: client}, ""
+	case "cloudflare":
+		if why := needKey(); why != "" {
+			return nil, why
+		}
+		if c.AccountID == "" {
+			return nil, "missing accountId"
+		}
+		return &Cloudflare{name: c.ID, baseURL: baseURL, accountID: c.AccountID, apiKey: c.APIKey, model: model, options: c.Options, client: client}, ""
+	case "gladia":
+		if why := needKey(); why != "" {
+			return nil, why
+		}
+		return &Gladia{name: c.ID, baseURL: baseURL, apiKey: c.APIKey, model: model, options: c.Options, client: client}, ""
 	case "aws-transcribe":
 		if c.Region == "" || c.Bucket == "" {
 			return nil, "aws-transcribe needs region and bucket"
