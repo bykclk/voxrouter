@@ -199,9 +199,10 @@ go test -race ./...
 
 ## Bilinen sınırlar ve sonraki adımlar
 
-- **Bazıları canlı API'lerle test edilmedi.** Groq ve AWS gerçek servislere karşı denendi; OpenAI, Deepgram,
-  Cloudflare ve Gladia adaptörleri
-  sahte sunucularla test edildi. İlk gerçek anahtarla deneme bu yüzden önemli.
+- **Gerçek servislerle denenenler:** Groq, Cloudflare Workers AI ve AWS Transcribe. OpenAI, Deepgram ve Gladia
+  adaptörleri şimdilik sadece sahte sunucularla test edildi; bunlarda ilk gerçek anahtarla deneme önemli.
+- **Cloudflare'de dili belirt.** `language` verilmezse model dili kendisi tespit eder, ama bu kısa bir klipte bile
+  birkaç saniye ekler (denemede 0,7 sn yerine 4,4 sn). Sesin dilini biliyorsan isteğe `language` ekle.
 - **AWS yavaş.** Transcribe batch job'u kısa klipte bile 10–30 sn sürer. Hız
   gerekiyorsa `fastest` stratejisi AWS'yi zamanla kendiliğinden geriye atar.
 - **Uzun dosyalar bölünmüyor.** Groq ve OpenAI 25 MB'tan büyük dosyaları
